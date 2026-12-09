@@ -8,9 +8,10 @@ Run from the extraction repo after export::
 
     uv run python -m tests.differential.differential_test_exported_library
 
-From the exported ``dist/`` project (graph cache + ``excel-grapher`` required)::
+From the exported ``dist/`` project (shipped workbook and bindings)::
 
-    uv run --project dist python -m tests.differential.differential_test_exported_library --layout exported
+    cd dist
+    uv run python -m tests.differential.differential_test_exported_library --layout exported
 """
 
 from __future__ import annotations
@@ -173,35 +174,35 @@ def resolve_config(
     if str(project_root) not in sys.path:
         sys.path.insert(0, str(project_root))
 
-    from src.pipeline_config import load_pipeline_config
-
-    pipeline = load_pipeline_config(repo_root=project_root)
-    package_dir = pipeline.package_root
-    package_slug = pipeline.dist_metadata.package_name
-    library_name = pipeline.dist_metadata.library_name
-
     if layout == "exported":
+        from tests.differential.validation_context import exported_metadata
+
+        metadata = exported_metadata(project_root)
         tests_root = _tests_root_from_module(module_path)
-        dist_root = project_root
+        package_slug = metadata["package_name"]
         defaults = DifferentialConfig(
-            workbook_path=tests_root / "fixtures" / pipeline.workbook_path.name,
-            package_dir=dist_root / package_slug,
+            workbook_path=tests_root / "fixtures" / metadata["workbook"],
+            package_dir=project_root / package_slug,
             package_name=f"{package_slug}.api",
-            import_root=dist_root,
+            import_root=project_root,
             report_dir=tests_root / "results" / "local",
-            library_name=library_name,
-            targets=pipeline.targets,
-            bindings_path=pipeline.bindings_path,
-            blank_ranges=pipeline.blank_ranges,
+            library_name=metadata["library_name"],
+            targets=tuple(metadata["targets"]),
+            bindings_path=project_root / "bindings",
+            blank_ranges=tuple(metadata["blank_ranges"]),
         )
     else:
+        from src.pipeline_config import load_pipeline_config
+
+        pipeline = load_pipeline_config(repo_root=project_root)
+        package_slug = pipeline.dist_metadata.package_name
         defaults = DifferentialConfig(
             workbook_path=pipeline.workbook_path,
-            package_dir=package_dir,
+            package_dir=pipeline.package_root,
             package_name=f"dist.{package_slug}.api",
             import_root=project_root,
             report_dir=project_root / pipeline.differential_report_dir_rel,
-            library_name=library_name,
+            library_name=pipeline.dist_metadata.library_name,
             targets=pipeline.targets,
             bindings_path=pipeline.bindings_path,
             blank_ranges=pipeline.blank_ranges,
@@ -213,7 +214,7 @@ def resolve_config(
         package_name=package_name or defaults.package_name,
         import_root=(import_root or defaults.import_root).resolve(),
         report_dir=(report_dir or defaults.report_dir).resolve(),
-        library_name=library_name,
+        library_name=defaults.library_name,
         atol=ATOL,
         rtol=RTOL,
         allow_matched_errors=allow_matched_errors,
@@ -484,7 +485,7 @@ class FormulaEvaluatorGraphOracle:
             raise RuntimeError(
                 "DifferentialConfig.bindings_path is missing; cannot build the graph oracle."
             )
-        from tests.differential.differential_test_graph import MvpGraphDriver
+        from tests.differential.graph_driver import MvpGraphDriver
 
         self._driver = MvpGraphDriver(
             config.workbook_path,
