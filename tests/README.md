@@ -19,8 +19,8 @@ Microsoft Excel. Callers still use `compute_*`.
 uv run python -m tests.differential.differential_test_exported_library
 ```
 
-Local reruns from this exported project write to `results/local/` when the
-extraction graph cache and `excel-grapher` are available:
+From the root of the exported project, rebuild the graph from the shipped
+workbook and bindings and write the comparison reports to `tests/results/local/`:
 
 ```pwsh
 uv run python -m tests.differential.differential_test_exported_library --layout exported
